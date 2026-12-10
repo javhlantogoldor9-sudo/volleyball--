@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="mn"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101e20"><title>Талбай · Volleyball practice</title>
+<style>
+:root{color-scheme:dark;--lime:#d1ff63;--panel:#142322;--line:#ffffff36}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#101e20;color:white;font:16px/1.25 system-ui,sans-serif}
+button,input,textarea{font:inherit}button{cursor:pointer;color:inherit}button:disabled{opacity:.5;cursor:default}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#stage{height:100vh;height:100dvh;position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 75% 43%,#27534c,transparent 65%),#102122}
+#stage:before{content:"";position:absolute;inset:12% -25%;transform:rotate(-22deg);border:2px solid #a9e5c21f;background:linear-gradient(90deg,transparent 49.85%,#a9e5c21f 50%,transparent 50.15%),linear-gradient(0deg,transparent 19%,#a9e5c21f 19.2%,transparent 19.5%,transparent 80%,#a9e5c21f 80.2%,transparent 80.5%)}
+video,canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;pointer-events:none}#stage[data-front=true] :is(video,canvas){transform:scaleX(-1)}video:not([data-on]){visibility:hidden}
+#stage:after{content:"";position:absolute;inset:0;pointer-events:none;z-index:3;box-shadow:inset 0 0 0 5px var(--ring,transparent),inset 0 0 22px var(--halo,transparent)}
+#stage[data-tone=good]{--ring:#65ff91;--halo:#46ff7577}#stage[data-tone=fix]{--ring:#ffc24b;--halo:#ffb70066}
+.hud{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;gap:8px;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:linear-gradient(#071110bf,transparent 32%,transparent 65%,#071110e6);pointer-events:none}
+.top,.bottom{width:min(100%,640px);margin-inline:auto}button,input,.selector{pointer-events:auto}
+.brand{display:flex;align-items:center;gap:8px;font-weight:850;letter-spacing:-.04em;font-size:22px}.brand i{width:17px;height:17px;border-radius:50%;background:repeating-linear-gradient(-45deg,var(--lime) 0 3px,transparent 3px 5px)}.brand small{margin-left:auto;font:600 11px/1 monospace;letter-spacing:.09em;color:#cfe1d6}
+.selector,.stats,.controls{display:flex;gap:6px}.selector{margin:10px 0;background:#101c1bf0;border:1px solid var(--line);padding:4px;border-radius:15px}.selector button{flex:1;border:0;border-radius:10px;background:transparent;padding:9px 4px;font-weight:700}.selector button[aria-pressed=true]{background:var(--lime);color:#182512}
+.stats{justify-content:space-between;gap:10px}.stat{background:#0a1919e8;border:1px solid var(--line);border-radius:13px;padding:6px 14px;min-width:105px}.stat:last-child{text-align:right}.stat span{display:block;font-size:12px;color:#d0dfd8}.stat strong{display:block;font:750 clamp(34px,7vmin,62px)/1.04 system-ui;font-variant-numeric:tabular-nums;letter-spacing:-.055em}
+#intro{position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none}#intro h1{font-size:clamp(28px,7vw,64px);line-height:1;letter-spacing:-.06em;margin:0}#intro p{font-size:14px;color:#deebd9;margin:8px 0}
+.feedback{border-radius:14px;padding:10px 14px;margin-bottom:8px;background:#101d1df5;border:1px solid var(--line)}#cue{font-size:clamp(24px,5.5vmin,46px);font-weight:780;letter-spacing:-.04em;line-height:1.1}#note{color:#e0e8e3;font-size:14px;margin-top:3px}#stage[data-tone=good] #cue{color:#85ffa3}#stage[data-tone=fix] #cue{color:#ffcc69}
+.controls{align-items:stretch}.controls label{flex:1;min-width:0;display:grid;background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:4px 10px;font-size:11px;color:#ccdbd1}.controls input{width:100%;padding:0;background:transparent;border:0;color:white;font-size:16px}.controls button,.actions button{border:0;border-radius:11px;padding:0 14px;min-height:48px;font-weight:740}.primary{background:var(--lime);color:#122012}.secondary{background:#283a37;color:white}#toggle{flex:1.1}#flip{font-size:13px}.controls label:has(input:disabled){display:none}
+dialog{background:#172a28;color:white;border:1px solid #577067;border-radius:20px;width:min(400px,calc(100vw - 32px));max-height:92dvh;padding:22px;overflow:auto}dialog::backdrop{background:#030b09ce}dialog h2{font-size:28px;letter-spacing:-.05em;margin:0 0 14px}dl{margin:0}dl div{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:9px 0}dt{color:#cdded4}dd{margin:0;text-align:right;font-weight:700;overflow-wrap:anywhere}#result{color:var(--lime)}.actions{display:flex;gap:8px;margin-top:12px}.actions button{flex:1}textarea{width:100%;height:90px}#copyStatus{font-size:13px}
+[hidden]{display:none!important}
+@media(max-height:510px){.hud{padding-top:max(7px,env(safe-area-inset-top));padding-bottom:max(7px,env(safe-area-inset-bottom))}.brand,#intro{display:none}.top,.bottom{width:100%}.top{display:flex;align-items:start;gap:10px}.selector{margin:0;flex:1}.stats{gap:5px}.stat{min-width:78px;padding:4px 8px}.stat strong{font-size:28px}.bottom{display:flex;align-items:end;gap:8px}.feedback{flex:1;margin:0}.controls{flex:1}.controls button{padding:0 8px}#cue{font-size:22px}}
+@media(max-width:430px) and (max-height:510px){.top,.bottom{display:block}.stats,.controls{margin-top:5px}.stat strong{font-size:22px}}
+</style></head><body>
+<main id="stage" data-front="true">
+<video id="video" autoplay muted playsinline></video><canvas id="overlay" aria-hidden="true"></canvas>
+<div id="intro"><h1>Волейболын дасгал</h1><p>Volleyball practice</p></div>
+<div class="hud"><div class="top"><div class="brand"><i aria-hidden="true"></i>Талбай<small>VOLLEYBALL</small></div>
+<div class="selector" role="group" aria-label="Дасгал сонгох"><button data-mode="bump" aria-pressed="true">Доороос авах</button><button data-mode="set" aria-pressed="false">Дээрээс авах</button></div>
+<div class="stats"><div class="stat"><span>Идэвхтэй хугацаа</span><strong id="timer">0:00</strong></div><div class="stat"><span>Техникийн оноо</span><strong id="score">—</strong></div></div></div>
+<div class="bottom"><div class="feedback" role="status"><div id="cue">Бэлэн үү?</div><div id="note">Кодоо оруулаад камераа асаана уу.</div></div>
+<form class="controls" id="controls"><label>Сурагчийн код<input id="code" placeholder="C-01" maxlength="32" required autocomplete="off" spellcheck="false"></label>
+<button id="flip" class="secondary" type="button" aria-label="Flip Camera">Камер ↻</button><button id="toggle" class="primary">Эхлэх</button></form></div></div></main>
+<dialog id="summary" aria-labelledby="summaryTitle"><h2 id="summaryTitle">Дасгалын дүн</h2><dl><div><dt>Сурагчийн код</dt><dd id="student"></dd></div><div><dt>Дасгал</dt><dd id="technique"></dd></div><div><dt>Идэвхтэй хугацаа</dt><dd id="total"></dd></div><div><dt>Техникийн оноо</dt><dd id="result"></dd></div></dl>
+<p id="other" hidden></p><div class="actions"><button class="primary" id="copy">Дүн хуулах</button><button class="secondary" id="close">Хаах</button></div><div id="copyStatus" role="status"></div><textarea hidden readonly id="manual" aria-label="Хуулах дүн"></textarea></dialog>
+<script type="module">
+const $ = id => document.getElementById(id);
+const video = $('video'), canvas = $('overlay'), ctx = canvas.getContext('2d');
+const cdn = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304';
+const modelUrl = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+let engine, connections, session, raf;
+let mode = 'bump', facing = 'user', report = '';
+const names = {bump:'Доороос авах', set:'Дээрээс авах'};
+function feedback(title, detail, tone='idle') {
+  if ($('cue').textContent !== title) $('cue').textContent=title;
+  if ($('note').textContent !== detail) $('note').textContent=detail;
+  $('stage').dataset.tone=tone;
+}
+
+async function loadEngine() {
+  const { FilesetResolver, PoseLandmarker } = await import(cdn + '/vision_bundle.mjs');
+  connections = PoseLandmarker.POSE_CONNECTIONS;
+  const files = await FilesetResolver.forVisionTasks(cdn + '/wasm');
+  return PoseLandmarker.createFromOptions(files, {baseOptions:{modelAssetPath:modelUrl},runningMode:'VIDEO',numPoses:1});
+}
+function angle(a,b,c) {
+  const u = [a.x-b.x,a.y-b.y,a.z-b.z], v = [c.x-b.x,c.y-b.y,c.z-b.z];
+  const length = Math.hypot(...u)*Math.hypot(...v);
+  if (length < 1e-8) return NaN;
+  const cosine = u.reduce((sum,n,i)=>sum+n*v[i],0)/length;
+  return Math.acos(Math.max(-1,Math.min(1,cosine)))*180/Math.PI;
+}
+const joints = [11,12,13,14,15,16,23,24,25,26,27,28];
+function visible(p) {
+  return p && p.visibility >= .5 && p.x>=0 && p.x<=1 && p.y>=0 && p.y<=1;
+}
+// Limits are posture heuristics. Distances use shoulder width to account for body size.
+function assess(p,w,mode) {
+  const needed = mode==='set' ? [...joints,0,2,5] : joints;
+  if (!needed.every(i=>visible(p?.[i]) && w?.[i] && [w[i].x,w[i].y,w[i].z].every(Number.isFinite))) return null;
+  const elbows=[angle(w[11],w[13],w[15]),angle(w[12],w[14],w[16])];
+  const knees=[angle(w[23],w[25],w[27]),angle(w[24],w[26],w[28])];
+  const dx=w[11].x-w[12].x, dz=w[11].z-w[12].z, width=Math.hypot(dx,dz);
+  if (width<.05 || ![...elbows,...knees].every(Number.isFinite)) return null;
+  const fix=(cue,note)=>({good:false,cue,note});
+  if (mode==='bump') {
+    if (Math.min(...elbows)<160) return fix('Гараа тэгшил','Straighten both arms');
+    const gap=Math.hypot(w[15].x-w[16].x,w[15].y-w[16].y,w[15].z-w[16].z);
+    if (gap>width*.55) return fix('Бугуйгаа нийлүүл','Bring your wrists together');
+    // Forward is perpendicular to the shoulder line in the horizontal plane.
+    const torsoX=(w[11].x+w[12].x-w[23].x-w[24].x)/2;
+    const torsoZ=(w[11].z+w[12].z-w[23].z-w[24].z)/2;
+    const rise=(w[23].y+w[24].y-w[11].y-w[12].y)/2;
+    const lean=Math.atan2((torsoX*dz-torsoZ*dx)/width,rise)*180/Math.PI;
+    if (Math.max(...knees)<=150 && Math.min(...knees)>=110) {
+      if (lean<6) return fix('Урагш бага зэрэг бөхий','Lean forward slightly');
+      if (lean>35) return fix('Цээжээ бага зэрэг өргө','Lift your chest slightly');
+    }
+  } else {
+    const eyeY=(p[2].y+p[5].y)/2;
+    const forehead=eyeY-Math.max(.005,(p[0].y-eyeY)*.75);
+    if (Math.max(p[15].y,p[16].y)>forehead) return fix('Гараа духнаас дээш өргө','Hands above forehead');
+    if (Math.max(...elbows)>120) return fix('Тохойгоо нугал','Bend your elbows');
+    if (Math.min(...elbows)<70) return fix('Тохойгоо бага зэрэг тэнийлгэ','Open the elbow angle slightly');
+    const outward=(elbow,wrist,sign)=>sign*((elbow.x-wrist.x)*dx+(elbow.z-wrist.z)*dz)/width;
+    if (outward(w[13],w[15],1)<.12*width || outward(w[14],w[16],-1)<.12*width)
+      return fix('Тохойгоо гадагш чиглүүл','Point your elbows outward');
+  }
+  if (Math.max(...knees)>150) return fix('Өвдгөө нугал','Bend your knees');
+  if (Math.min(...knees)<110) return fix('Бага зэрэг өндий','Rise a little');
+  return {good:true,cue:'Сайн байна!',note:'Good form'};
+}
+function draw(points) {
+  const w=video.videoWidth,h=video.videoHeight;
+  if (canvas.width!==w || canvas.height!==h) {canvas.width=w;canvas.height=h;}
+  ctx.clearRect(0,0,w,h);
+  if (!points) return;
+  ctx.strokeStyle='#92ffcf';ctx.fillStyle='#fff';ctx.lineWidth=Math.max(2,w/220);
+  ctx.beginPath();
+  for (const {start,end} of connections) {
+    const a=points[start],b=points[end];
+    if (visible(a)&&visible(b)) {ctx.moveTo(a.x*w,a.y*h);ctx.lineTo(b.x*w,b.y*h);}
+  }
+  ctx.stroke();
+  for (const p of points.filter(visible)) {
+    ctx.beginPath();ctx.arc(p.x*w,p.y*h,ctx.lineWidth*1.35,0,2*Math.PI);ctx.fill();
+  }
+}
+// Attribute elapsed time to the previous display only between two reliable samples.
+function sample(s,t,pose) {
+  const dt=t-s.last;
+  if (pose && s.previous && dt>0 && dt<=1200) {
+    s.active+=dt;
+    if (s.previous.good) s.green+=dt;
+  }
+  s.last=t;s.previous=pose;
+}
+const fresh=()=>({active:0,green:0,last:-Infinity,previous:null});
+function duration(ms) {
+  const seconds=Math.floor(ms/1000);
+  return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+}
+function percent(b) {return b.active ? Math.round(100*b.green/b.active)+'%' : '—';}
+function metrics(b) {
+  $('timer').textContent=duration(b.active);$('score').textContent=percent(b);
+}
+function clearFrame() {ctx.clearRect(0,0,canvas.width,canvas.height);}
+function frame(t) {
+  const s=session;
+  if (!s || s.busy) return;
+  const b=s.buckets[mode];
+  try {
+    if (video.readyState>=2 && video.currentTime!==s.videoTime && t-b.last>=70) {
+      s.videoTime=video.currentTime;
+      const r=s.detector.detectForVideo(video,t),p=r.landmarks[0];
+      // Ignore points outside the same centered cover crop used by the two layers.
+      const scale=Math.max(canvas.clientWidth/video.videoWidth,canvas.clientHeight/video.videoHeight);
+      const halfX=canvas.clientWidth/(2*scale*video.videoWidth),halfY=canvas.clientHeight/(2*scale*video.videoHeight);
+      const inView=p?.map(q=>Math.abs(q.x-.5)<=halfX && Math.abs(q.y-.5)<=halfY ? q : null);
+      const pose=assess(inView,r.worldLandmarks[0],mode);
+      draw(p);sample(b,t,pose);metrics(b);
+      if (pose) feedback(pose.cue,pose.note,pose.good?'good':'fix');
+      else feedback('Бүтэн биеэ харуул','Step back into frame · Timer paused');
+    } else if(t-b.last>1200) {
+      b.previous=null;clearFrame();feedback('Камерын дүрс хүлээж байна','Timer paused');
+    }
+    raf=requestAnimationFrame(frame);
+  } catch {finish('Дүрс танилт тасарлаа','Start again to resume tracking.');}
+}
+function summary(s) {
+  const b=s.buckets[mode],otherMode=mode==='set'?'bump':'set',other=s.buckets[otherMode];
+  $('student').textContent=s.code;$('technique').textContent=names[mode];
+  $('total').textContent=duration(b.active);$('result').textContent=percent(b);
+  report='Сурагчийн код: '+s.code+'\nДасгал: '+names[mode]+'\nИдэвхтэй хугацаа: '+duration(b.active)+'\nТехникийн оноо: '+percent(b);
+  $('other').hidden=!other.active;
+  if(other.active) {
+    $('other').textContent=names[otherMode]+' · '+duration(other.active)+' · '+percent(other);
+    report+='\n'+$('other').textContent;
+  }
+  $('copyStatus').textContent='';$('manual').hidden=true;$('summary').showModal();
+}
+function release(s) {
+  cancelAnimationFrame(raf);
+  s.stream?.getTracks().forEach(track=>{track.onended=null;track.stop();});
+  s.stream=null;video.pause();video.srcObject=null;delete video.dataset.on;clearFrame();
+}
+function finish(title='Дасгал дууслаа',note='Start again for a new session.') {
+  const s=session;if(!s)return;
+  session=null;release(s);$('toggle').textContent='Эхлэх';$('code').disabled=false;$('flip').disabled=false;
+  $('intro').hidden=false;feedback(title,note);
+  if(s.started) summary(s);
+}
+async function openCamera(s,side,strict) {
+  const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{
+    facingMode:strict?{exact:side}:{ideal:side},width:{ideal:960},height:{ideal:720}
+  }});
+  if(session!==s){stream.getTracks().forEach(t=>t.stop());return;}
+  s.stream=stream;
+  const track=stream.getVideoTracks()[0];
+  const actual=track.getSettings?.().facingMode || side;
+  facing=actual==='environment'?'environment':'user';
+  $('stage').dataset.front=String(facing==='user');
+  track.onended=()=>{if(session===s)finish('Камер салсан','Reconnect the camera and retry.');};
+  video.srcObject=stream;await video.play();
+  if(session!==s)return;
+  video.dataset.on='';s.videoTime=-1;
+}
+function cameraError(error) {
+  return ({NotAllowedError:'Allow camera access in browser settings and try again.',NotFoundError:'No camera found. Connect a camera and retry.',NotReadableError:'Close other apps using the camera and retry.'})[error.name] || 'Open the page directly in Safari or Chrome and try again.';
+}
+async function start() {
+  const code=$('code').value.trim();
+  if(!code){$('code').setCustomValidity('Сурагчийн кодоо оруулна уу.');$('code').reportValidity();return;}
+  if(!window.isSecureContext || !navigator.mediaDevices?.getUserMedia){feedback('Камер ашиглах боломжгүй','Open the HTTPS GitHub Pages address.');return;}
+  const s={code,buckets:{set:fresh(),bump:fresh()},busy:true};
+  session=s;metrics(s.buckets[mode]);$('code').blur();$('code').disabled=true;$('intro').hidden=true;
+  $('toggle').textContent='Дуусгах';$('flip').disabled=true;
+  feedback('Камерын зөвшөөрөл','Allow camera access to begin.');
+  let loading=false;
+  try {
+    await openCamera(s,facing,false);if(session!==s)return;
+    loading=true;feedback('Загвар ачаалж байна','The first session needs an internet connection.');
+    engine??=loadEngine().catch(error=>{engine=null;throw error;});
+    s.detector=await engine;if(session!==s)return;
+    s.busy=false;s.started=true;$('flip').disabled=false;raf=requestAnimationFrame(frame);
+  } catch(error){if(session===s)finish(loading?'Загвар ачаалагдсангүй':'Камер ассангүй',loading?'Check your connection and try again.':cameraError(error));}
+}
+$('flip').onclick=async()=>{
+  const previous=facing,next=facing==='user'?'environment':'user',s=session;
+  if(!s){facing=next;feedback(next==='user'?'Урд камер':'Арын камер','Selected for your next session');return;}
+  if(s.busy)return;
+  s.busy=true;$('flip').disabled=true;release(s);
+  for(const b of Object.values(s.buckets)){b.previous=null;b.last=-Infinity;}
+  feedback('Камер сольж байна','Timer paused');
+  try {
+    await openCamera(s,next,true);
+  } catch {
+    if(session!==s)return;
+    release(s);
+    try {await openCamera(s,previous,false);}
+    catch(error){if(session===s)finish('Камер ассангүй',cameraError(error));return;}
+    if(session===s) { $('flip').textContent='Өөр камер алга'; }
+  }
+  if(session===s){s.busy=false;$('flip').disabled=false;raf=requestAnimationFrame(frame);}
+};
+document.querySelectorAll('[data-mode]').forEach(button=>button.onclick=()=>{
+  if(mode===button.dataset.mode)return;
+  if(session)session.buckets[mode].previous=null;
+  mode=button.dataset.mode;
+  document.querySelectorAll('[data-mode]').forEach(el=>el.setAttribute('aria-pressed',String(el===button)));
+  const b=session?.buckets[mode] || fresh();b.previous=null;b.last=-Infinity;metrics(b);
+  if(!session?.busy)feedback(names[mode],session?'Tracking this technique':'Кодоо оруулаад камераа асаана уу.');
+});
+$('controls').onsubmit=event=>{event.preventDefault();if(session)finish();else {$('flip').textContent='Камер ↻';start();}};
+$('code').oninput=()=>$('code').setCustomValidity('');
+$('copy').onclick=async()=>{
+  try {await navigator.clipboard.writeText(report);$('copyStatus').textContent='Хуулсан ✓';}
+  catch {
+    const field=$('manual');field.value=report;field.hidden=false;field.focus();field.select();field.setSelectionRange(0,report.length);
+    let copied=false;try{copied=document.execCommand('copy');}catch{}
+    field.hidden=copied;$('copyStatus').textContent=copied?'Хуулсан ✓':'Сонгосон текстийг хуулна уу.';
+  }
+};
+$('close').onclick=()=>$('summary').close();
+document.addEventListener('visibilitychange',()=>{if(document.hidden)finish();});
+window.addEventListener('pagehide',()=>finish());
+</script></body></html>
