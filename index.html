@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#113d34"><title>Underhand pass · Form tracker</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f4eb;color:#15382f;font:16px/1.45 system-ui,sans-serif}main{max-width:850px;margin:auto;padding:24px clamp(16px,4vw,36px) 42px}
+header{border-bottom:2px solid #193e32;padding-bottom:16px;margin-bottom:20px}h1{font-size:clamp(36px,7vw,62px);letter-spacing:-.065em;line-height:1.04;margin:6px 0}small,label,dt{font-weight:650}header small{font:700 12px monospace;letter-spacing:.12em}
+section,.controls{border:1px solid #ccd3c6;border-radius:18px;background:#fffef8;padding:16px}.controls{display:flex;align-items:end;gap:14px;margin-bottom:14px}label{display:grid;gap:5px;flex:1;min-width:0;font-size:14px}input,button{font:inherit;border-radius:9px;height:50px}input{min-width:0;border:1px solid #9ea99c;padding:0 12px;background:white;color:inherit}button{background:#163f32;color:white;border:0;padding:0 22px;font-weight:750;cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid #238c78;outline-offset:2px}
+#stage{position:relative;overflow:hidden;isolation:isolate;border:6px solid #355448;border-radius:16px;background-color:#112e27;background-image:linear-gradient(#ffffff09 1px,transparent 1px),linear-gradient(90deg,#ffffff09 1px,transparent 1px);background-size:36px 36px;aspect-ratio:4/3;max-height:60vh}
+video,canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform:scaleX(-1)}canvas{pointer-events:none}#placeholder{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:#d4e9dc;font:600 15px monospace}#stage[data-tone=good]{border-color:#14be69}#stage[data-tone=bad]{border-color:#f24d49}
+#cue{font-weight:850;letter-spacing:.025em;margin:12px 0 0}#cue[data-tone=good]{color:#087746}#cue[data-tone=bad]{color:#ad2624}#note{font-size:14px;margin:4px 0 0;min-height:20px;color:#455c50}dl{display:flex;flex-wrap:wrap;gap:16px;margin:14px 0 0}dl>div{flex:1;min-width:105px;border-top:1px solid #cbd4c6;padding:10px 0 0}dt{font-size:13px}dd{font-size:clamp(25px,5vw,38px);font-weight:650;margin:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}h2{margin:0;font-size:24px;letter-spacing:-.05em}#summary{margin-top:14px;background:#e2efcb}[hidden]{display:none!important}@media(max-width:400px){.controls{flex-wrap:wrap}.controls>*{width:100%}}
+</style></head>
+<body><main>
+<header><small>VOLLEYBALL / FORM TRACKER</small><h1>Underhand pass</h1></header>
+<form class="controls" id="controls"><label>Student Code<input id="code" placeholder="C-01" required maxlength="40" autocomplete="off" spellcheck="false"></label><button id="toggle">START CAMERA</button></form>
+<section aria-label="Live session"><div id="stage"><video id="video" muted autoplay playsinline></video><canvas id="overlay" aria-hidden="true"></canvas><span id="placeholder">Camera off</span></div>
+<div role="status"><p id="cue">Ready to practice</p><p id="note">Step back so both shoulders, wrists and ankles fit in the frame.</p></div>
+<dl><div><dt>Active time</dt><dd id="timer">0:00</dd></div><div><dt>Form score</dt><dd id="score">—</dd></div></dl></section>
+<section id="summary" hidden tabindex="-1"><h2>Session summary</h2><dl><div><dt>Student Code</dt><dd id="student"></dd></div><div><dt>Total active time</dt><dd id="total"></dd></div><div><dt>Form score</dt><dd id="result"></dd></div></dl></section>
+</main><script type="module">
+const $ = id => document.getElementById(id);
+const video = $('video'), canvas = $('overlay'), ctx = canvas.getContext('2d');
+const cdn = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304';
+const modelUrl = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+let engine, connections, session, raf;
+async function loadEngine() {
+  const { FilesetResolver, PoseLandmarker } = await import(cdn + '/vision_bundle.mjs');
+  connections = PoseLandmarker.POSE_CONNECTIONS;
+  const files = await FilesetResolver.forVisionTasks(cdn + '/wasm');
+  return PoseLandmarker.createFromOptions(files, {baseOptions:{modelAssetPath:modelUrl},runningMode:'VIDEO',numPoses:1});
+}
+function feedback(title, detail, tone='idle') {
+  if ($('cue').textContent !== title) $('cue').textContent = title;
+  if ($('note').textContent !== detail) $('note').textContent = detail;
+  $('stage').dataset.tone = $('cue').dataset.tone = tone;
+}
+function angle(a,b,c) {
+  const u = [a.x-b.x,a.y-b.y,a.z-b.z], v = [c.x-b.x,c.y-b.y,c.z-b.z];
+  const length = Math.hypot(...u)*Math.hypot(...v);
+  if (length < 1e-8) return NaN;
+  const cosine = u.reduce((sum,n,i)=>sum+n*v[i],0)/length;
+  return Math.acos(Math.max(-1,Math.min(1,cosine)))*180/Math.PI;
+}
+const joints = [11,12,13,14,15,16,23,24,25,26,27,28];
+function visible(p) {
+  return p && p.visibility >= .5 && p.x>=0 && p.x<=1 && p.y>=0 && p.y<=1;
+}
+function assess(points,world) {
+  if (!world || !joints.every(i=>visible(points?.[i]) && world[i])) return null;
+  const angles = [[11,13,15],[12,14,16],[23,25,27],[24,26,28]].map(ids=>angle(...ids.map(i=>world[i])));
+  if (!angles.every(Number.isFinite)) return null;
+  const arms = Math.min(...angles.slice(0,2))>155, knees = Math.max(...angles.slice(2))<155;
+  return {good:arms && knees, cue:arms ? (knees?'GOOD FORM':'BEND KNEES') : (knees?'STRAIGHTEN ARMS':'STRAIGHTEN ARMS · BEND KNEES')};
+}
+function draw(points) {
+  const w=video.videoWidth,h=video.videoHeight;
+  if (canvas.width!==w || canvas.height!==h) {canvas.width=w;canvas.height=h;}
+  ctx.clearRect(0,0,w,h);
+  if (!points) return;
+  ctx.strokeStyle='#92ffcf';ctx.fillStyle='#fff';ctx.lineWidth=Math.max(2,w/220);
+  ctx.beginPath();
+  for (const {start,end} of connections) {
+    const a=points[start],b=points[end];
+    if (visible(a)&&visible(b)) {ctx.moveTo(a.x*w,a.y*h);ctx.lineTo(b.x*w,b.y*h);}
+  }
+  ctx.stroke();
+  for (const p of points.filter(visible)) {
+    ctx.beginPath();ctx.arc(p.x*w,p.y*h,ctx.lineWidth*1.35,0,2*Math.PI);ctx.fill();
+  }
+}
+function metrics(s) {
+  const sec=Math.floor(s.active/1000);
+  $('timer').textContent=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
+  $('score').textContent=s.active ? Math.round(100*s.green/s.active)+'%' : '—';
+}
+// Attribute elapsed time to the previous display only between two reliable samples.
+function sample(s,t,pose) {
+  const dt=t-s.last;
+  if (pose && s.previous && dt>0 && dt<=1200) {
+    s.active+=dt;
+    if (s.previous.good) s.green+=dt;
+  }
+  s.last=t;s.previous=pose;
+}
+function frame(t) {
+  const s=session;
+  if (!s) return;
+  try {
+    if (video.readyState>=2 && video.currentTime!==s.videoTime && t-s.last>=65) {
+      s.videoTime=video.currentTime;
+      const r=s.detector.detectForVideo(video,t);
+      const p=r.landmarks[0], pose=assess(p,r.worldLandmarks[0]);
+      draw(p);sample(s,t,pose);metrics(s);
+      if (pose) feedback(pose.cue,'Both elbows above 155° and both knees below 155° count as green.',pose.good?'good':'bad');
+      else feedback('Full body needed','Timer paused. Keep both arms and legs in view.');
+    } else if (t-s.last>1200) {
+      s.previous=null;ctx.clearRect(0,0,canvas.width,canvas.height);
+      feedback('Waiting for video','Timer paused until a fresh camera frame arrives.');
+    }
+    raf=requestAnimationFrame(frame);
+  } catch { finish('Tracking interrupted','Start the camera again to retry.'); }
+}
+function finish(title='Session stopped',detail='Start the camera for another session.') {
+  const s=session;
+  if (!s) return;
+  session=null;cancelAnimationFrame(raf);
+  s.stream?.getTracks().forEach(track=>track.stop());
+  video.pause();video.srcObject=null;ctx.clearRect(0,0,canvas.width,canvas.height);
+  $('placeholder').hidden=false;$('code').disabled=false;$('toggle').textContent='START CAMERA';
+  feedback(title,detail);
+  if (s.started) {
+    metrics(s);$('student').textContent=s.code;$('total').textContent=$('timer').textContent;
+    $('result').textContent=$('score').textContent;$('summary').hidden=false;
+    if (!document.hidden) $('summary').focus();
+  }
+}
+async function start() {
+  const code=$('code').value.trim();
+  if (!code) { $('code').setCustomValidity('Enter a student code.');$('code').reportValidity();return; }
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+    feedback('Camera unavailable','Open this page directly over HTTPS, or use localhost on this device.');return;
+  }
+  const s={code,active:0,green:0,last:-Infinity,videoTime:-1};
+  session=s;$('summary').hidden=true;metrics(s);$('code').disabled=true;$('toggle').textContent='STOP SESSION';
+  feedback('Waiting for permission','Allow camera access in your browser to start.');
+  let loadingModel=false;
+  try {
+    const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',width:{ideal:640},height:{ideal:480}}});
+    if (session!==s) {stream.getTracks().forEach(track=>track.stop());return;}
+    s.stream=stream;
+    stream.getVideoTracks()[0].onended=()=>{if(session===s) finish('Camera disconnected','Reconnect the camera and start again.');};
+    video.srcObject=stream;await video.play();
+    if (session!==s) return;
+    $('placeholder').hidden=true;feedback('Loading pose tracker','The first session needs internet access to load the model.');
+    loadingModel=true;
+    engine ??= loadEngine().catch(error=>{engine=null;throw error;});
+    s.detector=await engine;
+    if (session!==s) return;
+    s.started=true;raf=requestAnimationFrame(frame);
+  } catch(error) {
+    if (session!==s) return;
+    const tips={NotAllowedError:'Allow camera access in site settings, then tap Start Camera again.',NotFoundError:'Connect a camera and try again.',NotReadableError:'Close other apps using the camera and try again.'};
+    finish(loadingModel?'Tracker unavailable':'Camera unavailable',loadingModel?'Check your internet connection and retry.':tips[error.name] || 'Open this page directly in Safari or Chrome and try again.');
+  }
+}
+$('controls').addEventListener('submit',event=>{event.preventDefault();if(session) finish();else start();});
+$('code').addEventListener('input',()=>$('code').setCustomValidity(''));
+document.addEventListener('visibilitychange',()=>{if(document.hidden) finish('Session stopped','The camera closed when you left this page.');});
+window.addEventListener('pagehide',()=>finish());
+</script></body></html>
